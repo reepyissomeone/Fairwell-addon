@@ -8,6 +8,14 @@
         local RunService = game:GetService("RunService")
         local player = Players.LocalPlayer
         local env = (getgenv and getgenv()) or _G
+        if env._FairwellAntiGroundskeeperHoverConnection then
+            pcall(function() env._FairwellAntiGroundskeeperHoverConnection:Disconnect() end)
+            env._FairwellAntiGroundskeeperHoverConnection = nil
+        end
+        if env._FairwellAntiGroundskeeperCharacterAddedConnection then
+            pcall(function() env._FairwellAntiGroundskeeperCharacterAddedConnection:Disconnect() end)
+            env._FairwellAntiGroundskeeperCharacterAddedConnection = nil
+        end
         env._FairwellAntiGroundskeeper = false
         local hoverConnection
         local characterAddedConnection
@@ -27,7 +35,13 @@
         end
 
         local function stopHover()
-            if hoverConnection then hoverConnection:Disconnect(); hoverConnection = nil end
+            if hoverConnection then
+                pcall(function() hoverConnection:Disconnect() end)
+                if env._FairwellAntiGroundskeeperHoverConnection == hoverConnection then
+                    env._FairwellAntiGroundskeeperHoverConnection = nil
+                end
+                hoverConnection = nil
+            end
             status("off")
         end
 
@@ -105,6 +119,7 @@
                     status("ground detected; grass not identified")
                 end
             end)
+            env._FairwellAntiGroundskeeperHoverConnection = hoverConnection
         end
 
         pcall(function()
@@ -124,6 +139,7 @@
                 startHover()
             end
         end)
+        env._FairwellAntiGroundskeeperCharacterAddedConnection = characterAddedConnection
     end
 
 
