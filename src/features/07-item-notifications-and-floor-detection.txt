@@ -449,15 +449,15 @@
         end
 
         local itemFloor = {
-            ["Backdoor Key"] = "Backdoor", ["Starlight Vial"] = "Backdoor",
-            ["Starlight Bottle"] = "Backdoor", ["Starlight Jug"] = "The Rooms",
-            ["Shakelight"] = "The Rooms", ["Glowstick"] = "Mines",
-            ["Straplight"] = "Mines", ["Bulklight"] = "Mines",
-            ["Battery Pack"] = "Mines", ["Bandage Pack"] = "Mines",
-            ["Laser Pointer"] = "Mines", ["Shears"] = "Mines",
-            ["Gween Soda"] = "Mines", ["Bread"] = "Mines", ["Cheese"] = "Mines",
-            ["Lotus"] = "Outdoors", ["Lotus Petal"] = "Outdoors",
-            ["Iron Key"] = "Outdoors", ["Compass"] = "Outdoors", ["Lantern"] = "Outdoors"
+            ["Backdoor Key"] = "The Backdoor", ["Starlight Vial"] = "The Backdoor",
+            ["Starlight Bottle"] = "The Backdoor", ["Starlight Jug"] = "The Rooms",
+            ["Shakelight"] = "The Rooms", ["Glowstick"] = "The Mines",
+            ["Straplight"] = "The Mines", ["Bulklight"] = "The Mines",
+            ["Battery Pack"] = "The Mines", ["Bandage Pack"] = "The Mines",
+            ["Laser Pointer"] = "The Mines", ["Shears"] = "The Mines",
+            ["Gween Soda"] = "The Mines", ["Bread"] = "The Mines", ["Cheese"] = "The Mines",
+            ["Lotus"] = "The Outdoors", ["Lotus Petal"] = "The Outdoors",
+            ["Iron Key"] = "The Outdoors", ["Compass"] = "The Outdoors", ["Lantern"] = "The Outdoors"
         }
         pcall(function()
             statusLabel = settingsBox:AddLabel({Text="Item Notifications: off", DoesWrap=true})
