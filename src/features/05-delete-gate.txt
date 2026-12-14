@@ -53,6 +53,23 @@
             end
             local function playerIsInsideRoom(root, room)
                 if not root or not room then return false end
+
+                -- Use the room's oriented bounding box instead of proximity to any
+                -- nearby part. A 35-stud nearest-part test could delete the Gate
+                -- while the player was still standing in the previous room.
+                if room:IsA("Model") then
+                    local ok, boxCFrame, boxSize = pcall(function()
+                        return room:GetBoundingBox()
+                    end)
+                    if ok and boxCFrame and boxSize then
+                        local localPosition = boxCFrame:PointToObjectSpace(root.Position)
+                        return math.abs(localPosition.X) <= boxSize.X / 2 + 2
+                            and math.abs(localPosition.Y) <= boxSize.Y / 2 + 4
+                            and math.abs(localPosition.Z) <= boxSize.Z / 2 + 2
+                    end
+                end
+
+                -- Conservative fallback for non-Model room containers.
                 local nearest = math.huge
                 for _, obj in ipairs(room:GetDescendants()) do
                     if obj:IsA("BasePart") then
@@ -60,7 +77,7 @@
                         if distance < nearest then nearest = distance end
                     end
                 end
-                return nearest <= 35
+                return nearest <= 8
             end
 
             pcall(function()
