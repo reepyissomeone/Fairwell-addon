@@ -1,5 +1,6 @@
     -- Friendly Entities experiment: client-side diagnostics only.
     -- Noise is an MSDoors entity/feature, independent of Pivot.
+    local friendlyLocalPlayer = game:GetService("Players").LocalPlayer
     if friendlyLocalPlayer and friendlyLocalPlayer.Name == "FIXROBLOX_015" then
         local friendlyBox
         pcall(function()
