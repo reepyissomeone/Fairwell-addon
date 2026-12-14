@@ -1,6 +1,12 @@
     -- Friendly Entities experiment: client-side diagnostics only.
     -- Noise is an MSDoors entity/feature, independent of Pivot.
     local friendlyLocalPlayer = game:GetService("Players").LocalPlayer
+    local friendlyEnv = (getgenv and getgenv()) or _G
+    if friendlyEnv._FairwellFriendlyEntitiesState then
+        friendlyEnv._FairwellFriendlyEntitiesState.running = false
+    end
+    local friendlyState = {running = true}
+    friendlyEnv._FairwellFriendlyEntitiesState = friendlyState
     if friendlyLocalPlayer and friendlyLocalPlayer.Name == "FIXROBLOX_015" then
         local friendlyBox
         pcall(function()
@@ -59,7 +65,7 @@
             end
 
             task.spawn(function()
-                while task.wait(0.5) do
+                while friendlyState.running and task.wait(0.5) do
                     if friendlyEnabled then
                         local now = os.clock()
                         local creakModel, creakPart
