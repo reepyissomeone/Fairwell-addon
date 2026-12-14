@@ -86,6 +86,7 @@ return function(tab, reloadContent, hotelTab)
             local characterJoints = {}
             local poseOffsets = {}
             local originalMouthColor = mouth.Color
+            local paleBlue = Color3.fromRGB(150, 225, 255)
             local activeTweens = {}
 
             local function findMotor(characterNow, names)

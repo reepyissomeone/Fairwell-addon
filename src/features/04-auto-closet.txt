@@ -8,6 +8,11 @@
         local player = Players.LocalPlayer
         local ReplicatedStorage = game:GetService("ReplicatedStorage")
         local env = (getgenv and getgenv()) or _G
+        if env._FairwellAutoClosetWorker then
+            env._FairwellAutoClosetWorker.running = false
+        end
+        local closetWorker = {running = true}
+        env._FairwellAutoClosetWorker = closetWorker
         env._FairwellAutoCloset = false
         local getOutEvent
         pcall(function()
@@ -277,7 +282,7 @@
         end)
 
         task.spawn(function()
-            while true do
+            while closetWorker.running do
                 if env._FairwellAutoCloset then
                     local _, root, humanoid = getCharacter()
                     if root and humanoid and humanoid.Health > 0 then

@@ -29,7 +29,7 @@ Use the existing tab passed in as `tab`. **Do not call `AddTab`, create a new wi
 
 ## Connect a feature
 
-1. Add the new module file under `src/new-features/`.
+1. Add the new module file under `src/features/`.
 2. Make it return `function(tab, context) ... end`.
 3. Add its raw GitHub URL to `FEATURE_MODULE_URLS` in `src/features/10-feature-connector.txt`.
 4. Give the URL a cache version (for example `?v=1`) and bump it when updating that feature.
