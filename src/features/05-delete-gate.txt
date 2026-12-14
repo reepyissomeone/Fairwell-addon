@@ -9,6 +9,11 @@
             local env = (getgenv and getgenv()) or _G
             -- Share the existing Hotel groupbox with other Hotel features.
             env._FairwellHotelGroupbox = gateBox
+            if env._FairwellDeleteGateWorker then
+                env._FairwellDeleteGateWorker.running = false
+            end
+            local gateWorker = {running = true}
+            env._FairwellDeleteGateWorker = gateWorker
             env._FairwellDeleteGate = false
 
             local gateStatus
@@ -74,7 +79,7 @@
 
             task.spawn(function()
                 local handledRooms = setmetatable({}, {__mode = "k"})
-                while true do
+                while gateWorker.running do
                     if not env._FairwellDeleteGate then
                         handledRooms = setmetatable({}, {__mode = "k"})
                     else
