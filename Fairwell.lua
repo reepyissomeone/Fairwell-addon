@@ -388,6 +388,92 @@ end))
 
 
 
+
+-- Anti-Creak: local detection and highlighting only; does not alter entity AI.
+local antiCreak = { Enabled = false }
+runtime.Workers.AntiCreak = antiCreak
+local creakStatus = label(survival, "Anti-Creak: off")
+local creakHighlight = runtime:TrackInstance(Instance.new("Highlight"))
+creakHighlight.Name = "FairwellAntiCreakHighlight"
+creakHighlight.FillColor = Color3.fromRGB(80, 210, 255)
+creakHighlight.OutlineColor = Color3.fromRGB(230, 245, 255)
+creakHighlight.FillTransparency = 0.78
+creakHighlight.OutlineTransparency = 0
+creakHighlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+creakHighlight.Enabled = false
+creakHighlight.Parent = workspace
+
+local function setCreakStatus(message)
+    pcall(function() creakStatus:SetText("Anti-Creak: " .. message) end)
+end
+
+local function findCreakTarget(root)
+    local bestModel, bestPart, bestDistance
+    for _, object in ipairs(workspace:GetDescendants()) do
+        if object:IsA("Model") and string.find(string.lower(object.Name), "creak", 1, true) then
+            local part = object.PrimaryPart
+                or object:FindFirstChild("HumanoidRootPart", true)
+                or object:FindFirstChild("Root", true)
+                or object:FindFirstChildWhichIsA("BasePart", true)
+            if part and part:IsDescendantOf(workspace) then
+                local distance = (part.Position - root.Position).Magnitude
+                if distance <= 300 and (not bestDistance or distance < bestDistance) then
+                    bestModel, bestPart, bestDistance = object, part, distance
+                end
+            end
+        end
+    end
+    return bestModel, bestPart, bestDistance
+end
+
+survival:AddToggle("Fairwell_AntiCreak", {
+    Text = "Anti-Creak Survival Assist",
+    Default = false,
+    Tooltip = "Highlights Creak and reports proximity. It does not freeze or modify server AI.",
+    Callback = function(enabled)
+        antiCreak.Enabled = enabled == true
+        if not antiCreak.Enabled then
+            creakHighlight.Adornee = nil
+            creakHighlight.Enabled = false
+            setCreakStatus("off")
+        else
+            setCreakStatus("scanning")
+        end
+    end,
+})
+
+task.spawn(function()
+    while runtime.Running and antiCreak.Running ~= false do
+        task.wait(0.8)
+        if antiCreak.Enabled then
+            local character = LocalPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if not root or not humanoid or humanoid.Health <= 0 then
+                creakHighlight.Adornee = nil
+                creakHighlight.Enabled = false
+                setCreakStatus("waiting for a living character")
+            else
+                local model, part, distance = findCreakTarget(root)
+                if model and part then
+                    creakHighlight.Adornee = model
+                    creakHighlight.Enabled = true
+                    local danger = distance <= 12
+                    creakHighlight.FillColor = danger and Color3.fromRGB(255, 55, 55)
+                        or Color3.fromRGB(80, 210, 255)
+                    creakHighlight.OutlineColor = danger and Color3.fromRGB(255, 55, 55)
+                        or Color3.fromRGB(230, 245, 255)
+                    setCreakStatus(string.format("%s — %.0f studs", danger and "DANGER: very close" or "detected", distance))
+                else
+                    creakHighlight.Adornee = nil
+                    creakHighlight.Enabled = false
+                    setCreakStatus("enabled; Creak not detected within 300 studs")
+                end
+            end
+        end
+    end
+end)
+
 -- Auto Closet: approach and use a real hiding ProximityPrompt when a threat is nearby.
 local autoCloset = { Enabled = false }
 runtime.Workers.AutoCloset = autoCloset
