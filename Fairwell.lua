@@ -203,6 +203,248 @@ end)
 
 
 
+
+-- Item Notifications: exact-name pickup detection with a lightweight native popup.
+local itemNotify = { Enabled = false }
+runtime.Workers.ItemNotifications = itemNotify
+local itemStatus = label(items, "Item Notifications: off")
+local itemChoices = {
+    "Key", "Hotel Key", "Backdoor Key", "Iron Key", "Retro Key", "Keycard",
+    "Lockpick", "Crucifix", "Bandage", "Bandage Pack", "Batteries", "Battery",
+    "Battery Pack", "Flashlight", "Lighter", "Candle", "Glowstick", "Laser Pointer",
+    "Fuse", "Fuse Box", "Breaker", "Breaker Pole", "Vitamins", "Compass",
+    "Shears", "Bulklight", "Straplight", "Shakelight", "Lantern", "Starlight Vial",
+    "Starlight Bottle", "Starlight Jug", "Rift", "Rift Jar", "Lotus", "Lotus Petal",
+    "Bread", "Cheese", "Gween Soda", "Candy", "Candy Bag", "Smoothie", "Aloe"
+}
+local selectedItems = {
+    ["Key"] = true, ["Hotel Key"] = true, ["Backdoor Key"] = true,
+    ["Iron Key"] = true, ["Retro Key"] = true, ["Lockpick"] = true,
+    ["Crucifix"] = true, ["Fuse"] = true, ["Fuse Box"] = true,
+    ["Breaker"] = true, ["Breaker Pole"] = true, ["Rift"] = true,
+    ["Rift Jar"] = true, ["Shears"] = true,
+}
+local itemAliases = {
+    keypickup = "Key", keymodel = "Key", hotelkeypickup = "Hotel Key",
+    backdoorkeypickup = "Backdoor Key", ironkeypickup = "Iron Key",
+    retrokeypickup = "Retro Key", lockpickpickup = "Lockpick",
+    crucifixpickup = "Crucifix", fusepickup = "Fuse", fuseboxpickup = "Fuse Box",
+    breakerpickup = "Breaker", breakerpolepickup = "Breaker Pole",
+    bandagepickup = "Bandage", batteryitem = "Battery", batterypickup = "Battery",
+    batterypackpickup = "Battery Pack", flashlightpickup = "Flashlight",
+    lighterpickup = "Lighter", candlepickup = "Candle", glowstickpickup = "Glowstick",
+    laserpointerpickup = "Laser Pointer", vitaminspickup = "Vitamins",
+}
+local itemFloor = {
+    ["Backdoor Key"] = "The Backdoor", ["Starlight Vial"] = "The Backdoor",
+    ["Starlight Bottle"] = "The Backdoor", ["Starlight Jug"] = "The Rooms",
+    ["Shakelight"] = "The Rooms", ["Glowstick"] = "The Mines",
+    ["Straplight"] = "The Mines", ["Bulklight"] = "The Mines",
+    ["Battery Pack"] = "The Mines", ["Shears"] = "The Mines",
+    ["Lotus"] = "The Outdoors", ["Lotus Petal"] = "The Outdoors",
+    ["Iron Key"] = "The Outdoors", ["Compass"] = "The Outdoors", ["Lantern"] = "The Outdoors",
+}
+
+local function normalizeItemName(value)
+    return string.lower(tostring(value or "")):gsub("[%s%p_%-]", "")
+end
+
+local function currentFloorName()
+    local names = {}
+    for _, object in ipairs(workspace:GetChildren()) do
+        names[string.lower(object.Name)] = true
+    end
+    local function contains(fragment)
+        for name in pairs(names) do
+            if string.find(name, fragment, 1, true) then return true end
+        end
+        return false
+    end
+    if contains("stairwell") then return "The Stairwell" end
+    if contains("archives") then return "The Archives" end
+    if contains("backdoor") then return "The Backdoor" end
+    if contains("outdoors") then return "The Outdoors" end
+    if contains("mines") then return "The Mines" end
+    if contains("hotel-") then return "Hotel-" end
+    if contains("lobby") then return "Lobby" end
+    if contains("hotel") or workspace:FindFirstChild("CurrentRooms") then return "The Hotel" end
+    if contains("rooms") then return "The Rooms" end
+    return "Unknown"
+end
+
+local popupGui = runtime:TrackInstance(Instance.new("ScreenGui"))
+popupGui.Name = "FairwellItemNotifications"
+popupGui.ResetOnSpawn = false
+popupGui.IgnoreGuiInset = true
+popupGui.DisplayOrder = 9998
+popupGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local function showItemPopup(itemName)
+    if not runtime.Running or not popupGui.Parent then return end
+    local card = Instance.new("Frame")
+    card.Name = "ItemDetectedPopup"
+    card.AnchorPoint = Vector2.new(1, 0)
+    card.Position = UDim2.new(1, 330, 0, 64)
+    card.Size = UDim2.fromOffset(300, 64)
+    card.BackgroundColor3 = Color3.fromRGB(16, 13, 45)
+    card.BorderSizePixel = 0
+    card.Parent = popupGui
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(27, 147, 227)
+    stroke.Thickness = 2
+    stroke.Parent = card
+
+    local heading = Instance.new("TextLabel")
+    heading.BackgroundTransparency = 1
+    heading.Position = UDim2.fromOffset(12, 5)
+    heading.Size = UDim2.new(1, -24, 0, 20)
+    heading.Font = Enum.Font.GothamBold
+    heading.Text = "ITEM DETECTED"
+    heading.TextColor3 = Color3.fromRGB(90, 190, 255)
+    heading.TextSize = 13
+    heading.TextXAlignment = Enum.TextXAlignment.Left
+    heading.Parent = card
+
+    local detail = Instance.new("TextLabel")
+    detail.BackgroundTransparency = 1
+    detail.Position = UDim2.fromOffset(12, 27)
+    detail.Size = UDim2.new(1, -24, 0, 28)
+    detail.Font = Enum.Font.Gotham
+    detail.Text = tostring(itemName)
+    detail.TextColor3 = Color3.new(1, 1, 1)
+    detail.TextSize = 16
+    detail.TextXAlignment = Enum.TextXAlignment.Left
+    detail.TextTruncate = Enum.TextTruncate.AtEnd
+    detail.Parent = card
+
+    game:GetService("TweenService"):Create(card, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+        Position = UDim2.new(1, -12, 0, 64)
+    }):Play()
+    task.delay(3.5, function()
+        if card and card.Parent then
+            local tween = game:GetService("TweenService"):Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Position = UDim2.new(1, 330, 0, 64)
+            })
+            tween:Play()
+            tween.Completed:Once(function()
+                pcall(function() card:Destroy() end)
+            end)
+        end
+    end)
+end
+
+items:AddDropdown("Fairwell_ItemNotificationChoices", {
+    Text = "Notify for these items",
+    Values = itemChoices,
+    Default = (function()
+        local defaults = {}
+        for _, choice in ipairs(itemChoices) do
+            if selectedItems[choice] then table.insert(defaults, choice) end
+        end
+        return defaults
+    end)(),
+    Multi = true,
+    AllowNull = true,
+    Callback = function(values)
+        selectedItems = {}
+        if type(values) == "table" then
+            for key, value in pairs(values) do
+                if type(key) == "number" and type(value) == "string" then
+                    selectedItems[value] = true
+                elseif type(key) == "string" and value == true then
+                    selectedItems[key] = true
+                end
+            end
+        end
+        setItemStatus("selection updated")
+    end,
+})
+
+items:AddButton({
+    Text = "Test Item Notification",
+    Tooltip = "Preview the current Fairwell item popup.",
+    Func = function() showItemPopup("Test Item") end,
+})
+
+local seenItems = setmetatable({}, { __mode = "k" })
+local function isItemCandidate(object)
+    if not object or not object.Parent then return false end
+    if not (object:IsA("Model") or object:IsA("Tool")) then return false end
+    local node = object
+    for _ = 1, 8 do
+        if not node then break end
+        local name = normalizeItemName(node.Name)
+        if string.find(name, "timelever", 1, true)
+            or string.find(name, "candlemedium", 1, true)
+            or string.find(name, "rippedwall", 1, true) then
+            return false
+        end
+        node = node.Parent
+    end
+    local normalized = normalizeItemName(object.Name)
+    if itemAliases[normalized] then return true end
+    for _, choice in ipairs(itemChoices) do
+        if normalizeItemName(choice) == normalized then return true end
+    end
+    return false
+end
+
+local function setItemStatus(message)
+    pcall(function() itemStatus:SetText("Item Notifications: " .. message) end)
+end
+
+items:AddToggle("Fairwell_ItemNotifications", {
+    Text = "Item Notifications",
+    Default = false,
+    Callback = function(enabled)
+        itemNotify.Enabled = enabled == true
+        seenItems = setmetatable({}, { __mode = "k" })
+        if itemNotify.Enabled then
+            -- Establish a baseline so enabling the feature does not alert for every
+            -- pickup that was already present in the current room.
+            for _, object in ipairs(workspace:GetDescendants()) do
+                if isItemCandidate(object) then seenItems[object] = true end
+            end
+            setItemStatus("scanning for newly appearing pickups")
+        else
+            setItemStatus("off")
+        end
+    end,
+})
+
+task.spawn(function()
+    while runtime.Running and itemNotify.Running ~= false do
+        task.wait(0.55)
+        if itemNotify.Enabled then
+            local count = 0
+            for _, object in ipairs(workspace:GetDescendants()) do
+                if isItemCandidate(object) then
+                    count += 1
+                    if not seenItems[object] then
+                        seenItems[object] = true
+                        local rawName = object.Name:gsub("_", " ")
+                        local detectedName = itemAliases[normalizeItemName(rawName)] or rawName
+                        local wanted = false
+                        for choice in pairs(selectedItems) do
+                            if normalizeItemName(choice) == normalizeItemName(detectedName) then
+                                wanted = true
+                                break
+                            end
+                        end
+                        local requiredFloor = itemFloor[detectedName]
+                        local floor = currentFloorName()
+                        if wanted and (not requiredFloor or requiredFloor == floor) then
+                            showItemPopup(detectedName)
+                        end
+                    end
+                end
+            end
+            setItemStatus(currentFloorName() .. "; " .. tostring(count) .. " pickup candidates")
+        end
+    end
+end)
+
 -- Stem ESP: client-side highlights for models/parts with a Stem ancestor or name.
 local stemEsp = { Enabled = false }
 runtime.Workers.StemESP = stemEsp
