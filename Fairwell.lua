@@ -308,5 +308,166 @@ runtime:TrackConnection(LocalPlayer.CharacterAdded:Connect(function()
 end))
 
 
+
+-- Auto Closet: approach and use a real hiding ProximityPrompt when a threat is nearby.
+local autoCloset = { Enabled = false }
+runtime.Workers.AutoCloset = autoCloset
+local closetStatus = label(survival, "Auto Closet: off")
+local function setClosetStatus(message)
+    pcall(function() closetStatus:SetText("Auto Closet: " .. message) end)
+end
+
+local function classifyThreat(name)
+    local lower = string.lower(name or "")
+    for _, key in ipairs({ "ambush", "rush", "blitz", "a-120", "a120", "a-60", "a60", "surge", "scribble", "bash" }) do
+        if string.find(lower, key, 1, true) then
+            return key
+        end
+    end
+    return nil
+end
+
+local function findThreat(root)
+    local best, bestDistance, bestKind
+    local seen = {}
+    for _, object in ipairs(workspace:GetDescendants()) do
+        if object:IsA("Model") or object:IsA("BasePart") then
+            local model = object:IsA("Model") and object or object:FindFirstAncestorOfClass("Model")
+            local target = model or object
+            if not (model and seen[model]) then
+                local kind = classifyThreat(target.Name) or classifyThreat(object.Name)
+                if kind then
+                    if model then seen[model] = true end
+                    local part = target:IsA("BasePart") and target
+                        or target.PrimaryPart
+                        or target:FindFirstChildWhichIsA("BasePart", true)
+                    if part then
+                        local distance = (root.Position - part.Position).Magnitude
+                        if distance <= 180 and (not bestDistance or distance < bestDistance) then
+                            best, bestDistance, bestKind = target, distance, kind
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return best, bestDistance, bestKind
+end
+
+local function isHidingPrompt(prompt)
+    local words = string.lower(tostring(prompt.Name) .. " " .. tostring(prompt.ActionText) .. " " .. tostring(prompt.ObjectText))
+    if string.find(words, "hide", 1, true) or string.find(words, "closet", 1, true)
+        or string.find(words, "wardrobe", 1, true) or string.find(words, "locker", 1, true) then
+        return true
+    end
+    local node = prompt.Parent
+    for _ = 1, 8 do
+        if not node then break end
+        local name = string.lower(node.Name)
+        if string.find(name, "closet", 1, true) or string.find(name, "wardrobe", 1, true)
+            or string.find(name, "locker", 1, true) or string.find(name, "hiding", 1, true) then
+            return true
+        end
+        node = node.Parent
+    end
+    return false
+end
+
+local function findClosestHidingPrompt(root)
+    local best, bestPosition, bestDistance
+    for _, prompt in ipairs(workspace:GetDescendants()) do
+        if prompt:IsA("ProximityPrompt") and prompt.Enabled and isHidingPrompt(prompt) then
+            local node = prompt.Parent
+            local part
+            while node and node ~= workspace do
+                if node:IsA("BasePart") then part = node break end
+                if node:IsA("Model") then
+                    part = node.PrimaryPart or node:FindFirstChildWhichIsA("BasePart", true)
+                    if part then break end
+                end
+                node = node.Parent
+            end
+            if part then
+                local distance = (root.Position - part.Position).Magnitude
+                if distance <= 125 and (not bestDistance or distance < bestDistance) then
+                    best, bestPosition, bestDistance = prompt, part.Position, distance
+                end
+            end
+        end
+    end
+    return best, bestPosition, bestDistance
+end
+
+survival:AddToggle("Fairwell_AutoCloset", {
+    Text = "Auto Closet",
+    Default = false,
+    Tooltip = "Uses a nearby hiding prompt when a Rush-style threat is detected.",
+    Callback = function(enabled)
+        autoCloset.Enabled = enabled == true
+        setClosetStatus(autoCloset.Enabled and "searching for threats" or "off")
+    end,
+})
+
+task.spawn(function()
+    local lastThreat = nil
+    local lastAttempt = 0
+    while runtime.Running and autoCloset.Running ~= false do
+        task.wait(0.35)
+        if not autoCloset.Enabled then
+            lastThreat = nil
+        else
+            local character = LocalPlayer.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if not root or not humanoid or humanoid.Health <= 0 then
+                setClosetStatus("waiting for a living character")
+            else
+                local threat, distance, kind = findThreat(root)
+                if not threat then
+                    lastThreat = nil
+                    setClosetStatus("searching for threats")
+                elseif threat ~= lastThreat and os.clock() - lastAttempt >= 1.5 then
+                    lastThreat = threat
+                    lastAttempt = os.clock()
+                    local prompt, position, promptDistance = findClosestHidingPrompt(root)
+                    if not prompt or not position then
+                        setClosetStatus(kind .. " detected; no hiding prompt found")
+                    else
+                        setClosetStatus(kind .. " detected; moving to hiding prompt")
+                        if promptDistance > math.max(prompt.MaxActivationDistance - 1, 4) then
+                            humanoid:MoveTo(position)
+                            local deadline = os.clock() + math.min(6, promptDistance / math.max(humanoid.WalkSpeed, 8) + 1.5)
+                            repeat
+                                task.wait(0.12)
+                                character = LocalPlayer.Character
+                                root = character and character:FindFirstChild("HumanoidRootPart")
+                                humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                                if not autoCloset.Enabled or not root or not humanoid or humanoid.Health <= 0
+                                    or not prompt.Parent or not prompt.Enabled then break end
+                                local delta = (root.Position - position).Magnitude
+                                if delta <= math.max(prompt.MaxActivationDistance - 1, 4) then break end
+                            until os.clock() >= deadline
+                        end
+                        if autoCloset.Enabled and prompt.Parent and prompt.Enabled then
+                            local ok = pcall(function()
+                                prompt:InputHoldBegin()
+                                task.wait(math.max(prompt.HoldDuration, 0.05) + 0.08)
+                                prompt:InputHoldEnd()
+                            end)
+                            setClosetStatus(ok and (kind .. " detected; hiding prompt activated")
+                                or "hiding prompt activation failed")
+                        else
+                            setClosetStatus("hiding prompt became unavailable")
+                        end
+                    end
+                elseif threat then
+                    setClosetStatus(kind .. " detected at " .. tostring(math.floor(distance)) .. " studs")
+                end
+            end
+        end
+    end
+end)
+
+
 overviewStatus:SetText("Runtime: active")
 diagnosticsStatus:SetText("Status: initialized; Delete Gate migrated; other features pending");
