@@ -347,7 +347,7 @@ task.spawn(function()
                         if not target then
                             attemptedPrompt = nil
                             setUnlockStatus("room " .. room.Name .. "; no matching locked-door prompt")
-                        elseif target ~= attemptedPrompt and os.clock() - lastAttemptAt >= 2 then
+                        elseif (target ~= attemptedPrompt or os.clock() - lastAttemptAt >= 5) and os.clock() - lastAttemptAt >= 2 then
                             lastAttemptAt = os.clock()
                             attemptedPrompt = target
                             if targetDistance > math.max(target.MaxActivationDistance - 1, 4) then
