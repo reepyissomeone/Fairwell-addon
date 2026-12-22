@@ -959,4 +959,4 @@ end)
 
 
 overviewStatus:SetText("Runtime: active")
-diagnosticsStatus:SetText("Status: initialized; Delete Gate migrated; other features pending");
+diagnosticsStatus:SetText("Status: initialized; 7 features migrated; additional features pending; in-game test required");
