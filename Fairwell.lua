@@ -201,5 +201,112 @@ task.spawn(function()
     end
 end)
 
+
+-- Anti Groundskeeper: hover only while grass is identified beneath the character.
+local antiGroundskeeper = { Enabled = false }
+runtime.Workers.AntiGroundskeeper = antiGroundskeeper
+local groundskeeperStatus = label(survival, "Anti Groundskeeper: off")
+local groundskeeperConnection
+
+local function setGroundskeeperStatus(message)
+    pcall(function() groundskeeperStatus:SetText("Anti Groundskeeper: " .. message) end)
+end
+
+local function stopGroundskeeper()
+    antiGroundskeeper.Enabled = false
+    if groundskeeperConnection then
+        groundskeeperConnection:Disconnect()
+        groundskeeperConnection = nil
+    end
+    setGroundskeeperStatus("off")
+end
+
+local function startGroundskeeper()
+    if groundskeeperConnection then
+        groundskeeperConnection:Disconnect()
+        groundskeeperConnection = nil
+    end
+
+    local character = LocalPlayer.Character
+    local root = character and character:FindFirstChild("HumanoidRootPart")
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not root or not humanoid or humanoid.Health <= 0 then
+        setGroundskeeperStatus("waiting for a living character")
+        return
+    end
+
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    rayParams.FilterDescendantsInstances = { character }
+
+    groundskeeperConnection = runtime:TrackConnection(game:GetService("RunService").Heartbeat:Connect(function(dt)
+        if not runtime.Running or not antiGroundskeeper.Enabled then
+            stopGroundskeeper()
+            return
+        end
+        if not character.Parent or not root.Parent or not humanoid.Parent or humanoid.Health <= 0 then
+            setGroundskeeperStatus("waiting for respawn")
+            return
+        end
+
+        local hit = workspace:Raycast(root.Position, Vector3.new(0, -22, 0), rayParams)
+        if not hit then
+            setGroundskeeperStatus("no ground detected")
+            return
+        end
+
+        local grass = hit.Material == Enum.Material.Grass or hit.Material == Enum.Material.LeafyGrass
+        local node = hit.Instance
+        for _ = 1, 5 do
+            if not node then break end
+            if string.find(string.lower(node.Name), "grass", 1, true) then
+                grass = true
+                break
+            end
+            node = node.Parent
+        end
+
+        if not grass then
+            setGroundskeeperStatus("ground detected; grass not identified")
+            return
+        end
+
+        local targetY = hit.Position.Y + humanoid.HipHeight + (root.Size.Y * 0.5) + 3
+        local current = root.Position
+        local alpha = math.clamp(dt * 12, 0, 1)
+        local newY = current.Y + (targetY - current.Y) * alpha
+        character:PivotTo(CFrame.new(current.X, newY, current.Z) * (root.CFrame - root.Position))
+
+        local velocity = root.AssemblyLinearVelocity
+        root.AssemblyLinearVelocity = Vector3.new(velocity.X, 0, velocity.Z)
+        setGroundskeeperStatus("hovering above grass")
+    end))
+end
+
+survival:AddToggle("Fairwell_AntiGroundskeeper", {
+    Text = "Anti Groundskeeper",
+    Default = false,
+    Tooltip = "Maintains a small CFrame hover while grass is detected below the character.",
+    Callback = function(enabled)
+        antiGroundskeeper.Enabled = enabled == true
+        if antiGroundskeeper.Enabled then
+            startGroundskeeper()
+        else
+            stopGroundskeeper()
+        end
+    end,
+})
+
+runtime:TrackConnection(LocalPlayer.CharacterAdded:Connect(function()
+    if antiGroundskeeper.Enabled then
+        task.delay(1, function()
+            if runtime.Running and antiGroundskeeper.Enabled then
+                startGroundskeeper()
+            end
+        end)
+    end
+end))
+
+
 overviewStatus:SetText("Runtime: active")
 diagnosticsStatus:SetText("Status: initialized; Delete Gate migrated; other features pending");
