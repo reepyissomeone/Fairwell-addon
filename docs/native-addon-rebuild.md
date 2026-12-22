@@ -55,9 +55,8 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 - [x] Restore item notifications with pickup selection, test popup, duplicate suppression and floor-aware filtering.
 - [x] Migrate Spam Teleport to Doors with exact-name target filtering and managed toggle state.
 - [ ] Migrate Fairwell Pet and Stem interaction automation.
-- [ ] Complete Survival migration (Anti-Creak and advanced Auto Closet encounter monitoring).
+- [ ] Complete Auto Closet migration with the legacy rebound-threat encounter monitor.
 - [ ] Migrate Auto Open Locked Doors and Mines feature.
-- [ ] Migrate item notifications and floor detection.
-- [ ] Migrate movement, music and experiments.
+- [ ] Migrate Roblox music player and remaining experiments.
 - [ ] Replace executor-only config persistence where possible.
 - [ ] Static validation and in-game runtime testing.
