@@ -1010,6 +1010,68 @@ end))
 
 
 
+
+-- Friendly Entities experiment: observe Creak/Noise movement without modifying their AI.
+local friendlyMonitor = { Enabled = false }
+runtime.Workers.FriendlyEntities = friendlyMonitor
+local friendlyStatus = label(experiments, "Friendly Entities: off")
+
+local function setFriendlyStatus(message)
+    pcall(function() friendlyStatus:SetText("Friendly Entities: " .. message) end)
+end
+
+local function findNamedEntity(fragment)
+    for _, object in ipairs(workspace:GetDescendants()) do
+        if object:IsA("Model") and string.find(string.lower(object.Name), fragment, 1, true) then
+            local part = object.PrimaryPart
+                or object:FindFirstChild("HumanoidRootPart", true)
+                or object:FindFirstChildWhichIsA("BasePart", true)
+            if part then return object, part end
+        end
+    end
+    return nil, nil
+end
+
+experiments:AddToggle("Fairwell_FriendlyEntities", {
+    Text = "Monitor Friendly Entities",
+    Default = false,
+    Tooltip = "Client-side Creak/Noise diagnostics only. Does not modify entity AI.",
+    Callback = function(enabled)
+        friendlyMonitor.Enabled = enabled == true
+        setFriendlyStatus(friendlyMonitor.Enabled and "scanning Creak and Noise" or "off")
+    end,
+})
+
+task.spawn(function()
+    local trackedCreak, lastPosition, stillSince
+    while runtime.Running and friendlyMonitor.Running ~= false do
+        task.wait(0.5)
+        if friendlyMonitor.Enabled then
+            local creakModel, creakPart = findNamedEntity("creak")
+            local _, noisePart = findNamedEntity("noise")
+            local noiseFound = noisePart ~= nil
+            if creakModel and creakPart then
+                local position = creakPart.Position
+                if trackedCreak ~= creakModel or not lastPosition then
+                    trackedCreak = creakModel
+                    lastPosition = position
+                    stillSince = os.clock()
+                elseif (position - lastPosition).Magnitude > 0.75 then
+                    lastPosition = position
+                    stillSince = os.clock()
+                end
+                local stationaryFor = os.clock() - (stillSince or os.clock())
+                setFriendlyStatus(string.format("Creak detected%s; %s",
+                    noiseFound and " + Noise" or "",
+                    stationaryFor >= 8 and "Creak stationary for 8s+" or "Creak movement being monitored"))
+            else
+                trackedCreak, lastPosition, stillSince = nil, nil, nil
+                setFriendlyStatus(noiseFound and "Noise detected; Creak not found" or "no Creak/Noise detected")
+            end
+        end
+    end
+end)
+
 -- Anti-Creak: local detection and highlighting only; does not alter entity AI.
 local antiCreak = { Enabled = false }
 runtime.Workers.AntiCreak = antiCreak
