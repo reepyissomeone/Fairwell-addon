@@ -655,12 +655,15 @@ popupGui.IgnoreGuiInset = true
 popupGui.DisplayOrder = 9998
 popupGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
+local popupSerial = 0
 local function showItemPopup(itemName)
     if not runtime.Running or not popupGui.Parent then return end
+    popupSerial += 1
+    local y = 64 + ((popupSerial - 1) % 4) * 74
     local card = Instance.new("Frame")
     card.Name = "ItemDetectedPopup"
     card.AnchorPoint = Vector2.new(1, 0)
-    card.Position = UDim2.new(1, 330, 0, 64)
+    card.Position = UDim2.new(1, 330, 0, y)
     card.Size = UDim2.fromOffset(300, 64)
     card.BackgroundColor3 = Color3.fromRGB(16, 13, 45)
     card.BorderSizePixel = 0
@@ -695,12 +698,12 @@ local function showItemPopup(itemName)
     detail.Parent = card
 
     game:GetService("TweenService"):Create(card, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-        Position = UDim2.new(1, -12, 0, 64)
+        Position = UDim2.new(1, -12, 0, y)
     }):Play()
     task.delay(3.5, function()
         if card and card.Parent then
             local tween = game:GetService("TweenService"):Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                Position = UDim2.new(1, 330, 0, 64)
+                Position = UDim2.new(1, 330, 0, y)
             })
             tween:Play()
             tween.Completed:Once(function()
