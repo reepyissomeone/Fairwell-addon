@@ -16,7 +16,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 
 ## Current entry point
 
-- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper, Auto Closet, Anti-Creak, Stem ESP, item notifications, Spam Teleport to Doors, Auto Open Locked Doors, Auto Giggle Glowstick and Friendly Entities diagnostics.
+- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper, Auto Closet, Anti-Creak, Stem ESP, item notifications, Spam Teleport to Doors, Auto Open Locked Doors, Auto Giggle Glowstick Friendly Entities diagnostics and developer-gated Stairwell farming.
 - `src/features/` — legacy behavior references. These are not loaded directly by the new entry point; each feature is being migrated into the managed runtime.
 
 ## Planned layout and migration inventory
@@ -29,7 +29,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 | The Mines | Auto Giggle Glowstick (migrated; normal Tool activation) |
 | Items & Notifications | Item notifications, floor detection and item selection (migrated; simplified popup styling) |
 | Movement & Utilities | Spam Teleport to Doors (migrated), Roblox music player (pending) |
-| Experiments | Friendly Entities (migrated; observational only), Stairwell farming (pending) |
+| Experiments | Friendly Entities (migrated; observational only), Stairwell farming (migrated; legacy developer UserId gate retained) |
 | Diagnostics | Runtime status, feature status, configuration |
 
 ## Runtime rules
@@ -59,6 +59,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 - [ ] Complete Auto Closet migration with the legacy rebound-threat encounter monitor.
 - [x] Migrate Auto Giggle Glowstick using the carried Tool activation path (no direct remote firing).
 - [x] Migrate Friendly Entities as client-side Creak/Noise movement diagnostics.
+- [x] Migrate Stairwell farming with the legacy developer UserId restriction and managed worker state.
 - [ ] Migrate Roblox music player and remaining experiments.
 - [ ] Replace executor-only config persistence where possible.
 - [ ] Static validation and in-game runtime testing.
