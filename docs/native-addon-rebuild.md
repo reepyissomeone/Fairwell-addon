@@ -16,7 +16,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 
 ## Current entry point
 
-- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper, Auto Closet, Anti-Creak and Stem ESP.
+- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper, Auto Closet, Anti-Creak, Stem ESP and item notifications.
 - `src/features/` — legacy behavior references. These are not loaded directly by the new entry point; each feature is being migrated into the managed runtime.
 
 ## Planned layout and migration inventory
@@ -27,7 +27,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 | Survival | Anti-Creak (migrated; local detection/highlight), Anti-Groundskeeper (migrated), Auto Closet (migrated; prompt-based first pass) |
 | Hotel | Delete Gate, Auto Open Locked Doors |
 | The Mines | Auto Giggle Glowstick |
-| Items & Notifications | Item notifications, floor detection, item selection, popup settings |
+| Items & Notifications | Item notifications, floor detection and item selection (migrated; simplified popup styling) |
 | Movement & Utilities | Spam Teleport to Doors, Roblox music player |
 | Experiments | Friendly Entities, Stairwell farming |
 | Diagnostics | Runtime status, feature status, configuration |
@@ -52,6 +52,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 - [x] Migrate Auto Closet with threat detection, nearest hiding-prompt selection and managed activation.
 - [x] Migrate Stem ESP with tracked Highlight cleanup.
 - [x] Migrate Anti-Creak as a local detection/highlight assist (no server AI modification).
+- [x] Restore item notifications with pickup selection, test popup, duplicate suppression and floor-aware filtering.
 - [ ] Migrate Fairwell Pet and Stem interaction automation.
 - [ ] Complete Survival migration (Anti-Creak and advanced Auto Closet encounter monitoring).
 - [ ] Migrate Auto Open Locked Doors and Mines feature.
