@@ -1142,4 +1142,4 @@ end)
 
 
 overviewStatus:SetText("Runtime: active")
-diagnosticsStatus:SetText("Status: initialized; 7 features migrated; additional features pending; in-game test required");
+diagnosticsStatus:SetText("Status: initialized; 8 features migrated; additional features pending; in-game test required");
