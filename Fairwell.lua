@@ -205,6 +205,189 @@ end)
 
 
 
+
+-- Auto Open Locked Doors: current-room prompt targeting using carried keys/lockpicks.
+local autoUnlock = { Enabled = false }
+runtime.Workers.AutoOpenLockedDoors = autoUnlock
+local unlockStatus = label(hotel, "Auto Open Locked Doors: off")
+
+local function setUnlockStatus(message)
+    pcall(function() unlockStatus:SetText("Auto Open Locked Doors: " .. message) end)
+end
+
+local function normalizeUnlockName(value)
+    return string.lower(tostring(value or "")):gsub("[%s%p_%-]", "")
+end
+
+local function hasUnlockTool()
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    local character = LocalPlayer.Character
+    local hasKey, hasLockpick = false, false
+    for _, container in ipairs({ character, backpack }) do
+        if container then
+            for _, tool in ipairs(container:GetChildren()) do
+                if tool:IsA("Tool") then
+                    local name = normalizeUnlockName(tool.Name)
+                    if string.find(name, "key", 1, true) then hasKey = true end
+                    if string.find(name, "lockpick", 1, true) then hasLockpick = true end
+                end
+            end
+        end
+    end
+    return hasKey, hasLockpick
+end
+
+local function findCurrentRoom(root)
+    local rooms = workspace:FindFirstChild("CurrentRooms")
+    if not rooms then return nil end
+    local roomNumber = tonumber(root:GetAttribute("CurrentRoom"))
+    if roomNumber then
+        local exact = rooms:FindFirstChild(tostring(roomNumber))
+        if exact then return exact end
+    end
+    for _, room in ipairs(rooms:GetChildren()) do
+        if room:IsA("Model") then
+            local ok, cf, size = pcall(function() return room:GetBoundingBox() end)
+            if ok and cf and size then
+                local point = cf:PointToObjectSpace(root.Position)
+                if math.abs(point.X) <= size.X / 2 + 8
+                    and math.abs(point.Y) <= size.Y / 2 + 12
+                    and math.abs(point.Z) <= size.Z / 2 + 8 then
+                    return room
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function isLockedDoorPrompt(prompt, hasKey, hasLockpick)
+    if not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return false end
+    local action = normalizeUnlockName(prompt.ActionText)
+    local objectText = normalizeUnlockName(prompt.ObjectText)
+    local isUnlockAction = string.find(action, "unlock", 1, true)
+        or string.find(action, "lockpick", 1, true)
+        or string.find(action, "usekey", 1, true)
+    local hasLockContext = string.find(objectText, "lock", 1, true) ~= nil
+    local hasDoorContext = false
+    local node = prompt.Parent
+    for _ = 1, 8 do
+        if not node then break end
+        local name = normalizeUnlockName(node.Name)
+        if string.find(name, "door", 1, true) or string.find(name, "gate", 1, true) then
+            hasDoorContext = true
+        end
+        if string.find(name, "lock", 1, true) or string.find(name, "padlock", 1, true) then
+            hasLockContext = true
+        end
+        node = node.Parent
+    end
+    if not ((isUnlockAction and (hasDoorContext or hasLockContext)) or (hasDoorContext and hasLockContext)) then
+        return false
+    end
+    if string.find(action, "lockpick", 1, true) then return hasLockpick end
+    return hasKey or hasLockpick
+end
+
+local function promptWorldPosition(prompt)
+    local node = prompt.Parent
+    while node and node ~= workspace do
+        if node:IsA("BasePart") then return node.Position end
+        if node:IsA("Model") then
+            local part = node.PrimaryPart or node:FindFirstChildWhichIsA("BasePart", true)
+            if part then return part.Position end
+        end
+        node = node.Parent
+    end
+    return nil
+end
+
+hotel:AddToggle("Fairwell_AutoOpenLockedDoors", {
+    Text = "Auto Open Locked Doors",
+    Default = false,
+    Tooltip = "Finds a locked-door prompt in the current room and attempts it when you carry a key or lockpick.",
+    Callback = function(enabled)
+        autoUnlock.Enabled = enabled == true
+        setUnlockStatus(autoUnlock.Enabled and "detecting your room" or "off")
+    end,
+})
+
+task.spawn(function()
+    local lastAttemptAt = 0
+    local attemptedPrompt = nil
+    while runtime.Running and autoUnlock.Running ~= false do
+        task.wait(0.4)
+        if autoUnlock.Enabled then
+            local character = LocalPlayer.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if not root or not humanoid or humanoid.Health <= 0 then
+                setUnlockStatus("waiting for a living character")
+            else
+                local room = findCurrentRoom(root)
+                if not room then
+                    setUnlockStatus("could not confidently detect the current room")
+                else
+                    local hasKey, hasLockpick = hasUnlockTool()
+                    if not hasKey and not hasLockpick then
+                        setUnlockStatus("room " .. room.Name .. "; carry a key or lockpick")
+                    else
+                        local target, targetPosition, targetDistance
+                        for _, object in ipairs(room:GetDescendants()) do
+                            if object:IsA("ProximityPrompt") and isLockedDoorPrompt(object, hasKey, hasLockpick) then
+                                local position = promptWorldPosition(object)
+                                if position then
+                                    local distance = (root.Position - position).Magnitude
+                                    if not targetDistance or distance < targetDistance then
+                                        target, targetPosition, targetDistance = object, position, distance
+                                    end
+                                end
+                            end
+                        end
+                        if not target then
+                            attemptedPrompt = nil
+                            setUnlockStatus("room " .. room.Name .. "; no matching locked-door prompt")
+                        elseif target ~= attemptedPrompt and os.clock() - lastAttemptAt >= 2 then
+                            lastAttemptAt = os.clock()
+                            attemptedPrompt = target
+                            if targetDistance > math.max(target.MaxActivationDistance - 1, 4) then
+                                humanoid:MoveTo(targetPosition)
+                                setUnlockStatus("approaching locked door in room " .. room.Name)
+                                local deadline = os.clock() + 5
+                                repeat
+                                    task.wait(0.15)
+                                    character = LocalPlayer.Character
+                                    root = character and character:FindFirstChild("HumanoidRootPart")
+                                    humanoid = character and character:FindFirstChildOfClass("Humanoid")
+                                    if not autoUnlock.Enabled or not root or not humanoid or humanoid.Health <= 0
+                                        or not target.Parent or not target.Enabled then break end
+                                    targetPosition = promptWorldPosition(target)
+                                    if not targetPosition then break end
+                                    targetDistance = (root.Position - targetPosition).Magnitude
+                                until targetDistance <= math.max(target.MaxActivationDistance - 1, 4)
+                                    or os.clock() >= deadline
+                            end
+                            if autoUnlock.Enabled and target.Parent and target.Enabled then
+                                local ok = pcall(function()
+                                    target:InputHoldBegin()
+                                    task.wait(math.clamp(target.HoldDuration, 0.1, 1.5))
+                                    target:InputHoldEnd()
+                                end)
+                                setUnlockStatus(ok and "unlock interaction sent; checking next scan"
+                                    or "unlock prompt interaction failed")
+                            else
+                                setUnlockStatus("locked-door prompt became unavailable")
+                            end
+                        else
+                            setUnlockStatus("locked door identified in room " .. room.Name)
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
 -- Spam Teleport to Doors: cycles only through physical parts under exact-name Doors instances.
 local doorsTeleport = { Enabled = false }
 runtime.Workers.DoorsTeleport = doorsTeleport
