@@ -99,10 +99,10 @@ local overviewStatus = label(overview, "Runtime: initializing")
 label(overview, "A new load shuts down the previous Fairwell runtime before starting its workers.")
 
 local companion = group("Left", "Companion", "paw-print")
-label(companion, "Fairwell Pet, Stem interactions and ESP are queued for migration.")
+label(companion, "Stem ESP is migrated. Fairwell Pet and Stem interaction automation remain pending.")
 
 local survival = group("Right", "Survival", "shield")
-label(survival, "Anti-Creak, Anti-Groundskeeper and Auto Closet are queued for migration.")
+label(survival, "Anti-Creak and Anti-Groundskeeper are migrated. Auto Closet is prompt-based; advanced encounter monitoring remains pending.")
 
 local hotel = group("Left", "Hotel", "building-2")
 label(hotel, "Hotel automation features.")
@@ -111,10 +111,10 @@ local mines = group("Right", "The Mines", "flashlight")
 label(mines, "Auto Giggle Glowstick is queued for migration.")
 
 local items = group("Left", "Items & Notifications", "bell")
-label(items, "Item detection, floor detection and notification preferences are queued for migration.")
+label(items, "Pickup detection, item selection, floor filtering and testable popups are active. Popup customization remains simplified.")
 
 local movement = group("Right", "Movement & Utilities", "move")
-label(movement, "Teleport utility and Roblox music player are queued for migration.")
+label(movement, "Spam Teleport to Doors is migrated. Roblox Music Player remains pending.")
 
 local experiments = group("Left", "Experiments", "flask-conical")
 label(experiments, "Friendly Entities and Stairwell farming will remain clearly marked experimental.")
