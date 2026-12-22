@@ -1011,6 +1011,128 @@ end))
 
 
 
+
+-- Stairwell farming remains developer-gated, matching the legacy addon's access rule.
+local stairwellFarm = { Enabled = false }
+runtime.Workers.StairwellFarm = stairwellFarm
+local stairwellStatus = label(experiments, "Farm Stairwell: developer-only feature")
+
+local function setStairwellStatus(message)
+    pcall(function() stairwellStatus:SetText("Farm Stairwell: " .. message) end)
+end
+
+if LocalPlayer and LocalPlayer.UserId == 11412884109 then
+    experiments:AddToggle("Fairwell_FarmStairwell", {
+        Text = "Farm Stairwell",
+        Default = false,
+        Tooltip = "Scans loaded rooms for the lowest closed Door model and CFrame-moves toward it.",
+        Callback = function(enabled)
+            stairwellFarm.Enabled = enabled == true
+            setStairwellStatus(stairwellFarm.Enabled and "scanning loaded rooms" or "off")
+        end,
+    })
+
+    local function getClosedDoor(room)
+        for _, object in ipairs(room:GetDescendants()) do
+            if object:IsA("Model") and object.Name == "Door" then
+                local foundClosed = false
+                local function inspect(container)
+                    for _, key in ipairs({ "Opened", "IsOpen", "Open", "IsOpened" }) do
+                        local value = container:GetAttribute(key)
+                        if value == true then return "open" end
+                        if value == false then foundClosed = true end
+                    end
+                    if container:IsA("BoolValue") then
+                        local key = string.lower(container.Name)
+                        if key == "opened" or key == "isopen" or key == "open" or key == "isopened" then
+                            if container.Value then return "open" end
+                            foundClosed = true
+                        end
+                    end
+                    return nil
+                end
+                if inspect(object) == "open" then
+                    return nil
+                end
+                for _, child in ipairs(object:GetDescendants()) do
+                    if inspect(child) == "open" then return nil end
+                end
+                if foundClosed then return object end
+                for _, child in ipairs(object:GetDescendants()) do
+                    if child:IsA("ProximityPrompt") and child.Enabled then
+                        return object
+                    end
+                end
+            end
+        end
+        return nil
+    end
+
+    task.spawn(function()
+        while runtime.Running and stairwellFarm.Running ~= false do
+            task.wait(0.3)
+            if stairwellFarm.Enabled then
+                local rooms = workspace:FindFirstChild("CurrentRooms")
+                local character = LocalPlayer.Character
+                local root = character and character:FindFirstChild("HumanoidRootPart")
+                if not rooms or not root then
+                    setStairwellStatus("waiting for CurrentRooms or character")
+                else
+                    local ordered = {}
+                    for _, room in ipairs(rooms:GetChildren()) do
+                        local number = tonumber(room.Name)
+                        if number then table.insert(ordered, { Number = number, Room = room }) end
+                    end
+                    table.sort(ordered, function(a, b) return a.Number < b.Number end)
+                    local targetDoor, targetRoom
+                    for _, entry in ipairs(ordered) do
+                        local door = getClosedDoor(entry.Room)
+                        if door then
+                            targetDoor, targetRoom = door, entry.Room
+                            break
+                        end
+                    end
+                    if not targetDoor then
+                        setStairwellStatus("no loaded closed Door found")
+                    else
+                        local targetOk, targetCFrame = pcall(function() return targetDoor:GetPivot() end)
+                        if not targetOk then
+                            setStairwellStatus("could not read target Door pivot")
+                        else
+                            local destination = targetCFrame.Position + Vector3.new(0, 3, 0)
+                            local deadline = os.clock() + 8
+                            local reached = false
+                            setStairwellStatus("moving toward closed Door in room " .. targetRoom.Name)
+                            while stairwellFarm.Enabled and targetDoor.Parent and os.clock() < deadline do
+                                character = LocalPlayer.Character
+                                root = character and character:FindFirstChild("HumanoidRootPart")
+                                if not root then break end
+                                local currentDistance = (destination - root.Position).Magnitude
+                                if currentDistance <= 5 then
+                                    reached = true
+                                    break
+                                end
+                                local delta = destination - root.Position
+                                local step = math.min(7, delta.Magnitude)
+                                if step > 0.1 then
+                                    root.CFrame = CFrame.new(root.Position + delta.Unit * step) * root.CFrame.Rotation
+                                end
+                                root.AssemblyLinearVelocity = Vector3.zero
+                                root.AssemblyAngularVelocity = Vector3.zero
+                                task.wait(0.05)
+                            end
+                            setStairwellStatus(reached and ("reached Door in room " .. targetRoom.Name)
+                                or "movement interrupted; rescanning")
+                        end
+                    end
+                end
+            end
+        end
+    end)
+else
+    setStairwellStatus("developer-only access not available")
+end
+
 -- Friendly Entities experiment: observe Creak/Noise movement without modifying their AI.
 local friendlyMonitor = { Enabled = false }
 runtime.Workers.FriendlyEntities = friendlyMonitor
