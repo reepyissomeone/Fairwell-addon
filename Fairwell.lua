@@ -251,10 +251,8 @@ end
 
 local function currentFloorName()
     local names = {}
-    -- Floor markers may be nested below Workspace in different MSDoors builds.
-    for _, object in ipairs(workspace:GetDescendants()) do
-        names[string.lower(object.Name)] = true
-    end
+    -- Use top-level floor markers only; scanning every descendant would let a
+    -- pickup such as BackdoorKey falsely classify the current floor.
     for _, object in ipairs(workspace:GetChildren()) do
         names[string.lower(object.Name)] = true
     end
