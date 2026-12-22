@@ -16,14 +16,14 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 
 ## Current entry point
 
-- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper and Auto Closet.
+- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper, Auto Closet and Stem ESP.
 - `src/features/` — legacy behavior references. These are not loaded directly by the new entry point; each feature is being migrated into the managed runtime.
 
 ## Planned layout and migration inventory
 
 | Section | Features |
 | --- | --- |
-| Companion | Fairwell Pet, Stem interactions, ESP |
+| Companion | Fairwell Pet (pending), Stem interactions (pending), Stem ESP (migrated) |
 | Survival | Anti-Creak (pending), Anti-Groundskeeper (migrated), Auto Closet (migrated; prompt-based first pass) |
 | Hotel | Delete Gate, Auto Open Locked Doors |
 | The Mines | Auto Giggle Glowstick |
@@ -50,7 +50,8 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 - [x] Migrate Delete Gate with room-bounds validation and managed worker state.
 - [x] Migrate Anti Groundskeeper with a managed Heartbeat connection and respawn handling.
 - [x] Migrate Auto Closet with threat detection, nearest hiding-prompt selection and managed activation.
-- [ ] Migrate Companion and Stem features.
+- [x] Migrate Stem ESP with tracked Highlight cleanup.
+- [ ] Migrate Fairwell Pet and Stem interaction automation.
 - [ ] Complete Survival migration (Anti-Creak and advanced Auto Closet encounter monitoring).
 - [ ] Migrate Auto Open Locked Doors and Mines feature.
 - [ ] Migrate item notifications and floor detection.
