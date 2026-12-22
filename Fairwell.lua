@@ -334,6 +334,10 @@ local function showItemPopup(itemName)
     end)
 end
 
+local function setItemStatus(message)
+    pcall(function() itemStatus:SetText("Item Notifications: " .. message) end)
+end
+
 items:AddDropdown("Fairwell_ItemNotificationChoices", {
     Text = "Notify for these items",
     Values = itemChoices,
@@ -388,10 +392,6 @@ local function isItemCandidate(object)
         if normalizeItemName(choice) == normalized then return true end
     end
     return false
-end
-
-local function setItemStatus(message)
-    pcall(function() itemStatus:SetText("Item Notifications: " .. message) end)
 end
 
 items:AddToggle("Fairwell_ItemNotifications", {
