@@ -41,6 +41,7 @@ end
 
 local runtime = {
     Running = true,
+    Tab = fairwellTab,
     Connections = {},
     Instances = {},
     Workers = {},
@@ -71,6 +72,9 @@ function runtime:Stop()
     for _, instance in ipairs(self.Instances) do
         pcall(function() instance:Destroy() end)
     end
+    if self.Tab then
+        pcall(function() self.Tab:Destroy() end)
+    end
 end
 
 local function group(side, name, icon)
@@ -92,7 +96,7 @@ local overview = group("Left", "Overview", "info")
 label(overview, "Fairwell 2.0 — rebuilt around the Obsidian UI already used by MSDoors.")
 label(overview, "This is the native addon entry point. Features are being migrated into managed modules; unavailable features will not be shown as working.")
 local overviewStatus = label(overview, "Runtime: initializing")
-label(overview, "Duplicate loads are stopped before a new Fairwell tab is created.")
+label(overview, "A new load shuts down the previous Fairwell runtime before starting its workers.")
 
 local companion = group("Left", "Companion", "paw-print")
 label(companion, "Fairwell Pet, Stem interactions and ESP are queued for migration.")
