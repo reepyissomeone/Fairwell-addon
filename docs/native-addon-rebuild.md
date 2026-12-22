@@ -16,7 +16,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 
 ## Current entry point
 
-- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate.
+- `Fairwell.lua` — addon-loader entry point, creates the Fairwell tab and groupbox layout, owns cleanup, and currently migrates Delete Gate, Anti Groundskeeper and Auto Closet.
 - `src/features/` — legacy behavior references. These are not loaded directly by the new entry point; each feature is being migrated into the managed runtime.
 
 ## Planned layout and migration inventory
@@ -24,7 +24,7 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 | Section | Features |
 | --- | --- |
 | Companion | Fairwell Pet, Stem interactions, ESP |
-| Survival | Anti-Creak, Anti-Groundskeeper, Auto Closet |
+| Survival | Anti-Creak (pending), Anti-Groundskeeper (migrated), Auto Closet (migrated; prompt-based first pass) |
 | Hotel | Delete Gate, Auto Open Locked Doors |
 | The Mines | Auto Giggle Glowstick |
 | Items & Notifications | Item notifications, floor detection, item selection, popup settings |
@@ -48,8 +48,10 @@ This avoids executor GC inspection and avoids creating a second UI window. The b
 - [x] Inspect fork loader bridge and confirm injected Obsidian references.
 - [x] Create Obsidian-backed addon entry point and section layout.
 - [x] Migrate Delete Gate with room-bounds validation and managed worker state.
+- [x] Migrate Anti Groundskeeper with a managed Heartbeat connection and respawn handling.
+- [x] Migrate Auto Closet with threat detection, nearest hiding-prompt selection and managed activation.
 - [ ] Migrate Companion and Stem features.
-- [ ] Migrate Survival features.
+- [ ] Complete Survival migration (Anti-Creak and advanced Auto Closet encounter monitoring).
 - [ ] Migrate Auto Open Locked Doors and Mines feature.
 - [ ] Migrate item notifications and floor detection.
 - [ ] Migrate movement, music and experiments.
