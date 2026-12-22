@@ -1,0 +1,201 @@
+-- Fairwell native MSDoors addon (Obsidian-backed loader bridge)
+-- Place this file in msdoors/addons/Fairwell.lua.
+-- The fork's loader injects mspaint, Library, Toggles and Options into this environment.
+
+mspaint.AddonInfo = {
+    Name = "Fairwell",
+    Title = "Fairwell",
+    Description = "Fairwell's rebuilt client-side tools for MSDoors.",
+    Author = "Fairwell",
+    Version = "2.0.0",
+    Side = "Left",
+}
+
+local env = (getgenv and getgenv()) or _G
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- Stop a previous copy before creating another tab or worker.
+local previous = env._FairwellRuntime
+if previous and type(previous.Stop) == "function" then
+    pcall(previous.Stop, previous)
+end
+
+local rootGroup = mspaint.Groupbox
+if not rootGroup then
+    error("Fairwell: MSDoors did not provide the addon groupbox.")
+end
+
+local tabHost = rootGroup.Tab
+local window = tabHost and tabHost.Window
+if not window or type(window.AddTab) ~= "function" then
+    error("Fairwell: the addon loader did not expose the existing Obsidian window.")
+end
+
+local ok, fairwellTab = pcall(function()
+    return window:AddTab({ Name = "Fairwell", Icon = "sparkles" })
+end)
+if not ok or not fairwellTab then
+    error("Fairwell: unable to create the Fairwell tab: " .. tostring(fairwellTab))
+end
+
+local runtime = {
+    Running = true,
+    Connections = {},
+    Instances = {},
+    Workers = {},
+    Features = {},
+}
+env._FairwellRuntime = runtime
+
+function runtime:TrackConnection(connection)
+    if connection then table.insert(self.Connections, connection) end
+    return connection
+end
+
+function runtime:TrackInstance(instance)
+    if instance then table.insert(self.Instances, instance) end
+    return instance
+end
+
+function runtime:Stop()
+    if not self.Running then return end
+    self.Running = false
+    for _, worker in pairs(self.Workers) do
+        worker.Enabled = false
+        worker.Running = false
+    end
+    for _, connection in ipairs(self.Connections) do
+        pcall(function() connection:Disconnect() end)
+    end
+    for _, instance in ipairs(self.Instances) do
+        pcall(function() instance:Destroy() end)
+    end
+end
+
+local function group(side, name, icon)
+    local method = side == "Right" and "AddRightGroupbox" or "AddLeftGroupbox"
+    local success, result = pcall(function()
+        return fairwellTab[method](fairwellTab, name, icon)
+    end)
+    if not success or not result then
+        error("Fairwell: could not create groupbox '" .. name .. "': " .. tostring(result))
+    end
+    return result
+end
+
+local function label(box, text)
+    return box:AddLabel({ Text = text, DoesWrap = true })
+end
+
+local overview = group("Left", "Overview", "info")
+label(overview, "Fairwell 2.0 — rebuilt around the Obsidian UI already used by MSDoors.")
+label(overview, "This is the native addon entry point. Features are being migrated into managed modules; unavailable features will not be shown as working.")
+local overviewStatus = label(overview, "Runtime: initializing")
+label(overview, "Duplicate loads are stopped before a new Fairwell tab is created.")
+
+local companion = group("Left", "Companion", "paw-print")
+label(companion, "Fairwell Pet, Stem interactions and ESP are queued for migration.")
+
+local survival = group("Right", "Survival", "shield")
+label(survival, "Anti-Creak, Anti-Groundskeeper and Auto Closet are queued for migration.")
+
+local hotel = group("Left", "Hotel", "building-2")
+label(hotel, "Hotel automation features.")
+
+local mines = group("Right", "The Mines", "flashlight")
+label(mines, "Auto Giggle Glowstick is queued for migration.")
+
+local items = group("Left", "Items & Notifications", "bell")
+label(items, "Item detection, floor detection and notification preferences are queued for migration.")
+
+local movement = group("Right", "Movement & Utilities", "move")
+label(movement, "Teleport utility and Roblox music player are queued for migration.")
+
+local experiments = group("Left", "Experiments", "flask-conical")
+label(experiments, "Friendly Entities and Stairwell farming will remain clearly marked experimental.")
+
+local diagnostics = group("Right", "Diagnostics", "activity")
+local diagnosticsStatus = label(diagnostics, "Status: starting")
+label(diagnostics, "Client-side actions are best-effort. A local action is not proof that the server accepted it.")
+
+-- Delete Gate: preserve the old room-scoped behavior, but own its worker lifecycle.
+local gateStatus = label(hotel, "Delete Gate: off")
+local gateWorker = { Running = true, Enabled = false }
+runtime.Workers.DeleteGate = gateWorker
+
+local function setGateStatus(message)
+    pcall(function() gateStatus:SetText("Delete Gate: " .. message) end)
+end
+
+local function getRoomBounds(room)
+    if not room or not room:IsA("Model") then return nil end
+    local success, cf, size = pcall(function() return room:GetBoundingBox() end)
+    if success then return cf, size end
+    return nil
+end
+
+local function playerInsideRoom(root, room)
+    local cf, size = getRoomBounds(room)
+    if not cf or not size then return false end
+    local point = cf:PointToObjectSpace(root.Position)
+    return math.abs(point.X) <= size.X / 2 + 2
+        and math.abs(point.Y) <= size.Y / 2 + 4
+        and math.abs(point.Z) <= size.Z / 2 + 2
+end
+
+local function findGate(room)
+    for _, object in ipairs(room:GetDescendants()) do
+        if string.lower(object.Name) == "gate" then
+            return object
+        end
+    end
+    return nil
+end
+
+hotel:AddToggle("Fairwell_DeleteGate", {
+    Text = "Delete Gate",
+    Tooltip = "The same effect as just noclipping",
+    Default = false,
+    Risky = true,
+    Callback = function(enabled)
+        gateWorker.Enabled = enabled == true
+        setGateStatus(gateWorker.Enabled and "armed; waiting for a Gate room" or "off")
+    end,
+})
+
+task.spawn(function()
+    local handledRooms = setmetatable({}, { __mode = "k" })
+    while runtime.Running and gateWorker.Running do
+        task.wait(0.2)
+        if not gateWorker.Enabled then
+            handledRooms = setmetatable({}, { __mode = "k" })
+        else
+            local character = LocalPlayer.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local rooms = workspace:FindFirstChild("CurrentRooms")
+            if not root or not rooms then
+                setGateStatus("waiting for character or CurrentRooms")
+            else
+                local matchingRoom, matchingGate
+                for _, room in ipairs(rooms:GetChildren()) do
+                    if room:IsA("Model") and not handledRooms[room] and playerInsideRoom(root, room) then
+                        local gate = findGate(room)
+                        if gate then
+                            matchingRoom, matchingGate = room, gate
+                            break
+                        end
+                    end
+                end
+                if matchingRoom and matchingGate then
+                    handledRooms[matchingRoom] = true
+                    local success = pcall(function() matchingGate:Destroy() end)
+                    setGateStatus(success and ("deleted in room " .. matchingRoom.Name) or ("failed in room " .. matchingRoom.Name))
+                end
+            end
+        end
+    end
+end)
+
+overviewStatus:SetText("Runtime: active")
+diagnosticsStatus:SetText("Status: initialized; Delete Gate migrated; other features pending");
