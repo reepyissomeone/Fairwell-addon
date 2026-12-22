@@ -204,6 +204,86 @@ end)
 
 
 
+
+-- Spam Teleport to Doors: cycles only through physical parts under exact-name Doors instances.
+local doorsTeleport = { Enabled = false }
+runtime.Workers.DoorsTeleport = doorsTeleport
+local doorsStatus = label(movement, "Doors Teleport: off")
+
+local function setDoorsStatus(message)
+    pcall(function() doorsStatus:SetText("Doors Teleport: " .. message) end)
+end
+
+local function collectDoorTargets()
+    local targets, seen = {}, {}
+    for _, object in ipairs(workspace:GetDescendants()) do
+        if object.Name == "Doors" then
+            if object:IsA("BasePart") and not seen[object] then
+                seen[object] = true
+                table.insert(targets, object)
+            else
+                for _, child in ipairs(object:GetDescendants()) do
+                    if child:IsA("BasePart") and not seen[child] then
+                        seen[child] = true
+                        table.insert(targets, child)
+                    end
+                end
+            end
+        end
+    end
+    return targets
+end
+
+movement:AddToggle("Fairwell_SpamTeleportDoors", {
+    Text = "Spam Teleport to Doors",
+    Default = false,
+    Tooltip = 'Repeatedly teleports to parts under Workspace instances named exactly "Doors".',
+    Callback = function(enabled)
+        doorsTeleport.Enabled = enabled == true
+        setDoorsStatus(doorsTeleport.Enabled and "scanning exact-name Doors targets" or "off")
+    end,
+})
+
+task.spawn(function()
+    local targets, lastScan, index = {}, 0, 0
+    while runtime.Running and doorsTeleport.Running ~= false do
+        task.wait(0.18)
+        if doorsTeleport.Enabled then
+            local character = LocalPlayer.Character
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            if not character or not root or not humanoid or humanoid.Health <= 0 then
+                setDoorsStatus("waiting for a living character")
+            else
+                if os.clock() - lastScan >= 0.65 then
+                    targets = collectDoorTargets()
+                    lastScan = os.clock()
+                    index = 0
+                end
+                local target
+                for _ = 1, #targets do
+                    index = (index % #targets) + 1
+                    if targets[index] and targets[index].Parent then
+                        target = targets[index]
+                        break
+                    end
+                end
+                if target then
+                    local moved = pcall(function()
+                        character:PivotTo(target.CFrame + Vector3.new(0, 3, 0))
+                    end)
+                    setDoorsStatus(moved and ("teleporting (" .. tostring(index) .. "/" .. tostring(#targets) .. ")")
+                        or "target found, but character movement failed")
+                else
+                    setDoorsStatus('no usable parts found under an exact-name "Doors" instance')
+                    targets = {}
+                    lastScan = 0
+                end
+            end
+        end
+    end
+end)
+
 -- Item Notifications: exact-name pickup detection with a lightweight native popup.
 local itemNotify = { Enabled = false }
 runtime.Workers.ItemNotifications = itemNotify
