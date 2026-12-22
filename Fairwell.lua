@@ -202,6 +202,85 @@ task.spawn(function()
 end)
 
 
+
+-- Stem ESP: client-side highlights for models/parts with a Stem ancestor or name.
+local stemEsp = { Enabled = false }
+runtime.Workers.StemESP = stemEsp
+local stemFolder = runtime:TrackInstance(Instance.new("Folder"))
+stemFolder.Name = "FairwellStemESP"
+stemFolder.Parent = workspace
+local stemStatus = label(companion, "STEM ESP: off")
+
+local function clearStemEsp()
+    for _, child in ipairs(stemFolder:GetChildren()) do
+        child:Destroy()
+    end
+end
+
+local function isStemRelated(instance)
+    local node = instance
+    for _ = 1, 5 do
+        if not node then break end
+        if string.find(string.lower(node.Name), "stem", 1, true) then
+            return true
+        end
+        node = node.Parent
+    end
+    return false
+end
+
+local function refreshStemEsp()
+    clearStemEsp()
+    local seen = {}
+    for _, instance in ipairs(workspace:GetDescendants()) do
+        if isStemRelated(instance) then
+            local target = instance:IsA("Model") and instance
+                or instance:FindFirstAncestorOfClass("Model")
+                or (instance:IsA("BasePart") and instance or nil)
+            if target and not seen[target] then
+                seen[target] = true
+                local highlight = Instance.new("Highlight")
+                highlight.Name = "FairwellStemHighlight"
+                highlight.Adornee = target
+                highlight.FillColor = Color3.fromRGB(255, 70, 70)
+                highlight.OutlineColor = Color3.fromRGB(255, 230, 70)
+                highlight.FillTransparency = 0.55
+                highlight.OutlineTransparency = 0
+                highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                highlight.Parent = stemFolder
+            end
+        end
+    end
+end
+
+companion:AddToggle("Fairwell_StemESP", {
+    Text = "STEM ESP",
+    Default = false,
+    Tooltip = "Highlights nearby workspace objects identified by Stem names.",
+    Callback = function(enabled)
+        stemEsp.Enabled = enabled == true
+        if stemEsp.Enabled then
+            refreshStemEsp()
+            pcall(function() stemStatus:SetText("STEM ESP: scanning") end)
+        else
+            clearStemEsp()
+            pcall(function() stemStatus:SetText("STEM ESP: off") end)
+        end
+    end,
+})
+
+task.spawn(function()
+    while runtime.Running and stemEsp.Running ~= false do
+        task.wait(2)
+        if stemEsp.Enabled then
+            local ok = pcall(refreshStemEsp)
+            pcall(function()
+                stemStatus:SetText(ok and "STEM ESP: active" or "STEM ESP: scan failed")
+            end)
+        end
+    end
+end)
+
 -- Anti Groundskeeper: hover only while grass is identified beneath the character.
 local antiGroundskeeper = { Enabled = false }
 runtime.Workers.AntiGroundskeeper = antiGroundskeeper
