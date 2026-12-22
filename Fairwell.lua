@@ -206,6 +206,117 @@ end)
 
 
 
+
+-- Auto Giggle Glowstick: use an actual carried Glowstick through the Tool activation path.
+local autoGiggle = { Enabled = false }
+runtime.Workers.AutoGiggleGlowstick = autoGiggle
+local giggleStatus = label(mines, "Auto Giggle Glowstick: off")
+
+local function setGiggleStatus(message)
+    pcall(function() giggleStatus:SetText("Auto Giggle Glowstick: " .. message) end)
+end
+
+local function findNearestGiggle(root)
+    local bestModel, bestPart, bestDistance
+    for _, object in ipairs(workspace:GetDescendants()) do
+        if object:IsA("Model") then
+            local name = string.lower(object.Name)
+            if string.find(name, "giggle", 1, true)
+                and not string.find(name, "dead", 1, true)
+                and not string.find(name, "corpse", 1, true) then
+                local part = object.PrimaryPart
+                    or object:FindFirstChild("Head", true)
+                    or object:FindFirstChild("HumanoidRootPart", true)
+                    or object:FindFirstChildWhichIsA("BasePart", true)
+                if part then
+                    local distance = (part.Position - root.Position).Magnitude
+                    if distance <= 65 and (not bestDistance or distance < bestDistance) then
+                        bestModel, bestPart, bestDistance = object, part, distance
+                    end
+                end
+            end
+        end
+    end
+    return bestModel, bestPart, bestDistance
+end
+
+local function findGlowstickTool(character)
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    for _, container in ipairs({ character, backpack }) do
+        if container then
+            for _, tool in ipairs(container:GetChildren()) do
+                if tool:IsA("Tool") and string.find(string.lower(tool.Name), "glowstick", 1, true) then
+                    return tool
+                end
+            end
+        end
+    end
+    return nil
+end
+
+mines:AddToggle("Fairwell_AutoGiggleGlowstick", {
+    Text = "Auto-throw Glowsticks at Giggles",
+    Default = false,
+    Tooltip = "Equips a carried Glowstick, faces a nearby Giggle and activates the tool normally.",
+    Callback = function(enabled)
+        autoGiggle.Enabled = enabled == true
+        setGiggleStatus(autoGiggle.Enabled and "searching for Giggles" or "off")
+    end,
+})
+
+task.spawn(function()
+    local lastActivation = 0
+    local busy = false
+    while runtime.Running and autoGiggle.Running ~= false do
+        task.wait(0.25)
+        if autoGiggle.Enabled and not busy then
+            local character = LocalPlayer.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            if not character or not humanoid or humanoid.Health <= 0 or not root then
+                setGiggleStatus("waiting for a living character")
+            elseif os.clock() - lastActivation >= 2.2 then
+                local model, targetPart, distance = findNearestGiggle(root)
+                if not model or not targetPart then
+                    setGiggleStatus("no Giggle detected within 65 studs")
+                else
+                    local tool = findGlowstickTool(character)
+                    if not tool then
+                        setGiggleStatus(string.format("Giggle %.0f studs away; no Glowstick in inventory", distance))
+                    else
+                        busy = true
+                        lastActivation = os.clock()
+                        local previousAutoRotate = humanoid.AutoRotate
+                        local ok, err = pcall(function()
+                            if tool.Parent ~= character then
+                                humanoid:EquipTool(tool)
+                                task.wait(0.15)
+                            end
+                            if tool.Parent ~= character then error("Glowstick did not equip") end
+                            if targetPart.Parent and root.Parent then
+                                local position = root.Position
+                                local target = targetPart.Position
+                                local flatTarget = Vector3.new(target.X, position.Y, target.Z)
+                                if (flatTarget - position).Magnitude > 0.05 then
+                                    humanoid.AutoRotate = false
+                                    character:PivotTo(CFrame.lookAt(position, flatTarget))
+                                end
+                            end
+                            task.wait(0.12)
+                            tool:Activate()
+                        end)
+                        task.wait(0.3)
+                        if humanoid.Parent then humanoid.AutoRotate = previousAutoRotate end
+                        setGiggleStatus(ok and ("Glowstick activation sent toward Giggle (" .. tostring(math.floor(distance)) .. " studs)")
+                            or ("activation failed: " .. tostring(err)))
+                        busy = false
+                    end
+                end
+            end
+        end
+    end
+end)
+
 -- Auto Open Locked Doors: current-room prompt targeting using carried keys/lockpicks.
 local autoUnlock = { Enabled = false }
 runtime.Workers.AutoOpenLockedDoors = autoUnlock
