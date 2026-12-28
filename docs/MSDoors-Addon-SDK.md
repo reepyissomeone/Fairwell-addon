@@ -106,7 +106,7 @@ The following list reflects the dispatch branches in `misc/main/tabs/addons.luau
 | `Video` | `AddVideo` | `Video`, `Looped`, `Playing`, `Volume`, `Height`, `Visible` |
 | `UIPassthrough` | `AddUIPassthrough` | `Instance`, `Height`, `Visible` |
 
-For buttons, the wrapper maps `Arguments.Func` first and falls back to `Arguments.Callback`. For most value controls it maps `Arguments.Callback` first and falls back to `Arguments.Changed`.
+For buttons, the wrapper maps `Arguments.Func` first and falls back to `Arguments.Callback`. For most value controls it maps `Arguments.Callback` first and falls back to `Arguments.Changed`. The inspected Obsidian implementation runs Toggle and Dropdown callbacks through `Library:SafeCallback`; that helper ignores non-functions, executes valid callbacks through `xpcall`, defers a traceback error, and optionally notifies. Toggle `RunChanged` passes the current boolean value to both `Callback` and `Changed`. Dropdown `RunChanged` passes the current dropdown value to both. This confirms the callback argument shape for those controls in this snapshot; other control types should be checked at their own `RunChanged` implementations before relying on exact callback values.
 
 Defaults applied by the wrapper include:
 - Button text: `"Button"`.
