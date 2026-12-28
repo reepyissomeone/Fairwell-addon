@@ -3,7 +3,7 @@
 -- No global theme/color changes are applied to MSDoors.
 -- Remote content lives in Fairwell_Content.txt so it can be updated independently.
 
-local CONTENT_URL = "https://raw.githubusercontent.com/reepyissomeone/Fairwell-addon/main/Fairwell_Content.txt?cache=fairwell-audit-20261214-v1"
+local CONTENT_URL = "https://raw.githubusercontent.com/reepyissomeone/Fairwell-addon/main/Fairwell_Content.txt?cache=fairwell-runtime-fix-20261228-v1"
 
 local function isObsidianWindow(candidate)
     if type(candidate) ~= "table" then return false end
@@ -145,8 +145,8 @@ local function createDiagnosticControls()
 end
 
 
--- Capture client runtime errors, including errors raised later by feature callbacks.
--- LogService is the primary source; ScriptContext is a fallback where available.
+-- Capture client runtime errors for diagnostics. These services report errors from the
+-- entire client, not only this addon; the log label must not imply ownership.
 local runtimeErrorConnections = {}
 local recentRuntimeErrors = {}
 local function recordRuntimeError(message, source)
@@ -158,7 +158,7 @@ local function recordRuntimeError(message, source)
     if previous and now - previous < 1.5 then return end
     recentRuntimeErrors[dedupeKey] = now
 
-    local line = "[Fairwell Runtime Error] " .. messageText
+    local line = "[Client Runtime Error — source may be unrelated to Fairwell] " .. messageText
     if sourceText ~= "" then
         line = line .. "\nSource: " .. sourceText
     end

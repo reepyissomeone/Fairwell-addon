@@ -919,4 +919,3 @@ return function(tab, reloadContent, hotelTab)
         if not isDeveloper then
             print("[Fairwell Farm Stairwell] Developer-only feature; access denied.")
         end
-    end
