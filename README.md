@@ -29,3 +29,8 @@ The loader checks exposed globals first and then looks for the existing Obsidian
 2. If adding a fragment, add its raw GitHub URL to `MODULE_URLS` in `Fairwell_Content.txt` in the correct order.
 3. Bump the content URL cache key in `Fairwell_AddTab.txt` after changing the loader/content contract.
 4. Test in MSDoors and check the console for download, compile, or feature initialization errors.
+
+
+## MSDoors addon SDK reference
+
+The verified native addon loader and Obsidian callback conventions are documented in [`docs/MSDoors-Addon-SDK.md`](docs/MSDoors-Addon-SDK.md). A minimal native addon example is available at [`examples/MinimalNativeAddon.lua`](examples/MinimalNativeAddon.lua). These references are based on the current snapshot of [`reepyissomeone/Msdoors.gg-addom-check`](https://github.com/reepyissomeone/Msdoors.gg-addom-check), especially `misc/main/tabs/addons.luau` and `misc/main/librarys/Obsidian/Library.lua`.
