@@ -562,7 +562,6 @@
                             count += 1
                             local key = obj:GetFullName()
                             if not seen[key] then
-                                seen[key] = true
                                 local rawDetectedName = obj.Name:gsub("_", " ")
                                 local detectedName = itemAliases[norm(rawDetectedName)] or rawDetectedName
                                 local detectedNorm = norm(detectedName)
@@ -582,11 +581,13 @@
                                 local correctFloor = not requiredFloor or floor == requiredFloor
                                 local isImportant = importantItems[detectedNorm] == true
                                 if wantsNotification and correctFloor and os.clock() - startedAt > 2 then
-                                    local detectedObject = obj
+                                    -- Only consume this instance after it qualifies. Otherwise a pickup
+                                    -- seen before selection/floor state settles can never alert later.
+                                    seen[key] = true
                                     local waitBeforePopup = popupSettings.delay
                                     task.delay(waitBeforePopup, function()
+                                        -- The pickup may be reparented or destroyed after detection.
                                         if itemNotifyState.running and itemNotifyState.enabled
-                                            and detectedObject and detectedObject.Parent
                                             and type(showItemPopup) == "function" then
                                             showItemPopup(detectedName)
                                         end
