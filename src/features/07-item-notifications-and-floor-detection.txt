@@ -585,8 +585,11 @@
                                     local detectedObject = obj
                                     local waitBeforePopup = popupSettings.delay
                                     task.delay(waitBeforePopup, function()
+                                        -- Detection already happened while the pickup was in Workspace.
+                                        -- Picking it up can reparent or destroy the world instance before
+                                        -- this delay expires, so do not require the original instance to
+                                        -- remain in Workspace (or even remain parented) to show the alert.
                                         if itemNotifyState.running and itemNotifyState.enabled
-                                            and detectedObject and detectedObject.Parent
                                             and type(showItemPopup) == "function" then
                                             showItemPopup(detectedName)
                                         end
